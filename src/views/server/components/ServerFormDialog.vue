@@ -10,7 +10,6 @@
       <el-form-item label="名称" prop="name">
         <el-input v-model="form.name" />
       </el-form-item>
-      <!-- IP、端口、用户名添加后不可修改，换机器请重新添加服务器 -->
       <el-form-item label="IP" prop="ip">
         <el-input v-model="form.ip" :disabled="isEdit" />
       </el-form-item>
@@ -48,7 +47,7 @@ import { ipRules, linuxUserRules } from '@/utils/validate'
 import type { FormInstance, FormRules } from 'element-plus'
 import { computed, reactive, ref } from 'vue'
 
-const props = defineProps<{ server?: Server }>() // 传入为编辑，不传为新增
+const props = defineProps<{ server?: Server }>()
 const emit = defineEmits<{ success: [] }>()
 const isVisible = defineModel<boolean>({ required: true })
 
@@ -66,9 +65,8 @@ const rules = computed<FormRules>(() => ({
   ],
   ip: ipRules,
   port: [{ required: true, message: '请输入 SSH 端口', trigger: 'blur' }],
-  // Agent 以该用户运行，并通过免密 sudo 执行 dst 脚本
+  // Agent 使用该账号运行，非 root 账号需要免密 sudo。
   username: linuxUserRules,
-  // 编辑时密码可不填，表示不修改
   password: [
     ...(isEdit.value ? [] : [{ required: true, message: '请输入 SSH 密码', trigger: 'blur' }]),
     { max: 256, message: '密码最长 256 位', trigger: 'blur' }
@@ -87,7 +85,7 @@ async function handleSubmit() {
   isLoading.value = true
   try {
     if (props.server) {
-      // 只提交名称和密码；密码不填表示不修改，不传该字段
+      // 省略空密码，保留原凭证。
       const { name, password } = form
       await updateServer(props.server.id, password ? { name, password } : { name })
     } else {
@@ -97,7 +95,7 @@ async function handleSubmit() {
     isVisible.value = false
     emit('success')
   } catch {
-    // 错误提示已由 request 统一处理
+    // 保留表单输入，等待用户修正。
   } finally {
     isLoading.value = false
   }

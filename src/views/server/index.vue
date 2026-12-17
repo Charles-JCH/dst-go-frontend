@@ -43,19 +43,19 @@
     <el-table-column prop="createdAt" label="创建时间" width="170" :formatter="dateTime" />
     <el-table-column label="Agent 状态" width="100" fixed="right">
       <template #default="{ row }">
-        <el-tag v-if="isInstalling(row.id)" type="primary">{{ row.agentOnline ? '更新中' : '连接中' }}</el-tag>
-        <el-tag v-else-if="row.agentOnline" type="success">在线</el-tag>
+        <el-tag v-if="isInstalling(row.id)" type="primary">{{ row.isAgentOnline ? '更新中' : '连接中' }}</el-tag>
+        <el-tag v-else-if="row.isAgentOnline" type="success">在线</el-tag>
         <el-tag v-else type="info">离线</el-tag>
       </template>
     </el-table-column>
     <el-table-column label="操作" width="240" fixed="right">
       <template #default="{ row }">
-        <el-button v-if="!isInstalling(row.id)" link type="primary" @click="install(row)">
-          {{ row.agentOnline ? '更新 Agent' : '重新连接' }}
+        <el-button v-if="!isInstalling(row.id)" link type="primary" @click="handleInstall(row)">
+          {{ row.isAgentOnline ? '更新 Agent' : '重新连接' }}
         </el-button>
         <el-button link type="primary" @click="handleDetail(row)">详情</el-button>
         <el-button link type="primary" @click="handleOpenDialog(row)">编辑</el-button>
-        <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+        <el-button link type="danger" :loading="pending.has(row.id)" @click="handleDelete(row)">删除</el-button>
       </template>
     </el-table-column>
   </PageTable>
@@ -67,6 +67,7 @@
 import { deleteServer, getServerList, type Server } from '@/api/server'
 import { isTaskActive, TASK_TYPE_AGENT_INSTALL } from '@/api/task'
 import PageTable from '@/components/PageTable.vue'
+import { useSubmitting } from '@/composables/useSubmitting'
 import { useAgentInstall } from '@/composables/useAgentInstall'
 import { usePageList } from '@/composables/usePageList'
 import { useTaskStore } from '@/stores/task'
@@ -78,11 +79,11 @@ import ServerFormDialog from './components/ServerFormDialog.vue'
 import UsageBar from './components/UsageBar.vue'
 
 const router = useRouter()
+const { pending, submit } = useSubmitting()
 const { list, total, isLoading, query, load } = usePageList(getServerList)
 const taskStore = useTaskStore()
-const { isInstalling, install } = useAgentInstall()
+const { isInstalling, install: handleInstall } = useAgentInstall()
 
-// Agent 安装结束后刷新列表，更新在线状态
 watch(
   () => taskStore.latest,
   (task) => {
@@ -90,18 +91,16 @@ watch(
   }
 )
 
-// Agent 上线或下线时只更新对应行，不重新请求列表
 watch(
   () => taskStore.agentStatus,
   (status) => {
     const row = list.value.find((s) => s.id === status?.serverID)
     if (!row || !status) return
-    row.agentOnline = status.online
-    if (!status.online) row.metrics = null // 离线后不再显示过期的占用
+    row.isAgentOnline = status.isOnline
+    if (!status.isOnline) row.metrics = null
   }
 )
 
-// Agent 随心跳上报资源使用情况时只更新对应行（约每 30 秒一次）
 watch(
   () => taskStore.metrics,
   (event) => {
@@ -112,7 +111,6 @@ watch(
   }
 )
 
-// Agent 上报系统配置时只更新对应行
 watch(
   () => taskStore.sysInfo,
   (info) => {
@@ -123,7 +121,6 @@ watch(
   }
 )
 
-// 新增和编辑共用一个弹窗：editing 有值为编辑，为空为新增
 const isDialogVisible = ref(false)
 const editing = ref<Server>()
 
@@ -136,22 +133,18 @@ function handleOpenDialog(server?: Server) {
   isDialogVisible.value = true
 }
 
-async function handleDelete(row: Server) {
-  try {
-    // Agent 在线时平台会通知它卸载；离线时无法通知，需要用户自己清理
-    const tip = row.agentOnline
+function handleDelete(row: Server) {
+  submit(row.id, 'delete', async () => {
+    const tip = row.isAgentOnline
       ? '删除后会自动卸载服务器上的 Agent，已部署的游戏不受影响。'
       : 'Agent 当前离线，无法自动卸载，删除后请登录服务器手动删除 /opt/dst-agent 和 dst-agent 服务。'
     await ElMessageBox.confirm(`确定删除服务器「${row.name}」吗？${tip}`, '删除确认', { type: 'warning' })
     await deleteServer(row.id)
-  } catch {
-    return // 取消，或删除失败（错误提示已由 request 统一处理）
-  }
-  ElMessage.success('删除成功')
-  load()
+    ElMessage.success('删除成功')
+    await load()
+  })
 }
 
-// 表格列格式化：Agent 上报前系统、架构为空，显示 -
 const dash = (_row: unknown, _col: unknown, value: string | number) => String(value || '-')
 const dateTime = (_row: unknown, _col: unknown, value: string) => formatDateTime(value)
 </script>

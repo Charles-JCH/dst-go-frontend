@@ -1,27 +1,22 @@
 <template>
   <div class="captcha">
     <el-input v-model="code" placeholder="图形验证码" />
-    <div class="image" title="点击刷新" @click="refresh">
-      <img v-if="src" :src="src" alt="图形验证码" />
+    <div class="image" title="点击刷新" @click="handleRefresh">
+      <img v-if="image" :src="image" alt="图形验证码" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { getCaptcha } from '@/api/auth'
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
 const code = defineModel<string>({ default: '' })
 const captchaID = defineModel<string>('captchaID', { default: '' })
 const image = ref('')
 
-// 兼容后端返回的 base64 带或不带 data:image 前缀
-const src = computed(() =>
-  !image.value || image.value.startsWith('data:') ? image.value : `data:image/png;base64,${image.value}`
-)
-
-/** 获取新的验证码，验证码一次性有效，提交失败或发送短信后需调用 */
-async function refresh() {
+/** 图形验证码仅可使用一次，提交后需刷新。 */
+async function handleRefresh() {
   const res = await getCaptcha().catch(() => null)
   if (!res) return
   captchaID.value = res.captchaID
@@ -29,8 +24,8 @@ async function refresh() {
   code.value = ''
 }
 
-onMounted(refresh)
-defineExpose({ refresh })
+onMounted(handleRefresh)
+defineExpose({ refresh: handleRefresh })
 </script>
 
 <style scoped>

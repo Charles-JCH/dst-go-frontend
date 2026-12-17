@@ -14,7 +14,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-/** 用量文字 + 细进度条：超过 80% 橙色，超过 90% 红色；percent 为 null 时只显示文字 */
 const props = defineProps<{ text: string; percent: number | null }>()
 
 const status = computed(() => {

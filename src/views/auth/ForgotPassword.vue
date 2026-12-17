@@ -41,7 +41,7 @@ import { useRouter } from 'vue-router'
 
 const router = useRouter()
 
-// 第一步校验手机号，第二步设置新密码；resetToken 一次性有效，仅保存在当前页面内存中
+// 一次性重置凭证仅保存在当前页面内存中。
 const step = ref(0)
 const resetToken = ref('')
 const isLoading = ref(false)
@@ -74,7 +74,7 @@ async function handleVerify() {
     resetToken.value = res.resetToken
     step.value = 1
   } catch {
-    // 错误提示已由 request 统一处理
+    // 验证失败时停留在验证码步骤。
   } finally {
     isLoading.value = false
   }
@@ -90,7 +90,7 @@ async function handleReset() {
     ElMessage.success('密码已重置，请登录')
     router.replace('/login')
   } catch {
-    // 错误提示已由 request 统一处理
+    // 保留当前表单，由请求层提示失败原因。
   } finally {
     isLoading.value = false
   }

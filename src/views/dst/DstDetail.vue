@@ -60,14 +60,13 @@
         </el-alert>
 
         <el-tabs v-model="activeTab">
-          <!-- lazy：洞穴设置切换过去时才渲染 -->
           <el-tab-pane v-for="shard in SHARDS" :key="shard.name" :name="shard.name" lazy>
             <template #label>
               {{ shard.label }}<span v-if="isDirty(shard.name)" class="dirty-dot" title="有未保存的修改" />
             </template>
             <WorldSettingsForm v-model="values[shard.name]" :options="worldOptions[shard.name]" />
             <div class="pane-actions">
-              <el-button :disabled="!isDirty(shard.name)" @click="resetShard(shard.name)">撤销修改</el-button>
+              <el-button :disabled="!isDirty(shard.name)" @click="handleResetShard(shard.name)">撤销修改</el-button>
               <el-button
                 type="primary"
                 :disabled="!isDirty(shard.name)"
@@ -99,8 +98,9 @@ import {
   type WorldShard
 } from '@/api/dst'
 import { getServer } from '@/api/server'
-import { isTaskActive, type Task } from '@/api/task'
+import { isTaskActive } from '@/api/task'
 import TaskLogDialog from '@/components/TaskLogDialog.vue'
+import { useTrackedTask } from '@/composables/useTrackedTask'
 import { useTaskStore } from '@/stores/task'
 import { formatDateTime } from '@/utils/format'
 import { computed, onMounted, ref, watch } from 'vue'
@@ -121,17 +121,14 @@ const worldOptions = ref<WorldOptions>()
 const serverName = ref('-')
 const isLoading = ref(true)
 const activeTab = ref<WorldShard>('master')
-/** 各分片设置项 → 当前值，包含全部设置项；保存时只提交与默认值不同的项 */
+/** 编辑时保留完整设置，保存时只提交非默认项。 */
 const values = ref<Record<WorldShard, Record<string, string>>>({ master: {}, caves: {} })
-/** 正在保存的分片 */
 const savingShard = ref<WorldShard>()
 
-/** 应用配置任务 */
-const task = ref<Task>()
+const { task, track } = useTrackedTask()
 const isSubmitting = ref(false)
 const isLogVisible = ref(false)
 const isApplying = computed(() => !!task.value && isTaskActive(task.value))
-/** 存档上进行中的命令（启动、停止等），同一台服务器同时只执行一个命令 */
 const blockingTask = computed(() =>
   taskStore.tasks.find((t) => t.resourceType === 'dst' && t.resourceID === dstID && isTaskActive(t))
 )
@@ -141,25 +138,23 @@ onMounted(async () => {
     const [detail, options] = await Promise.all([getDst(dstID), getWorldOptions()])
     worldOptions.value = options
     dst.value = detail
-    SHARDS.forEach((shard) => resetShard(shard.name))
+    SHARDS.forEach((shard) => handleResetShard(shard.name))
     loadServerName(detail.serverID)
   } catch {
-    // 错误提示已由 request 统一处理
+    // 配置和选项目录必须同时就绪才能编辑。
   } finally {
     isLoading.value = false
   }
 })
 
-/** 所属服务器名称只用于展示，不阻塞页面加载 */
 async function loadServerName(serverID: number) {
   try {
     serverName.value = (await getServer(serverID)).name
   } catch {
-    // 错误提示已由 request 统一处理
+    // 服务器名称仅用于展示，不影响配置编辑。
   }
 }
 
-/** 已保存的设置（与默认值不同的项） */
 function savedOf(shard: WorldShard) {
   return (shard === 'master' ? dst.value?.masterOverrides : dst.value?.cavesOverrides) ?? {}
 }
@@ -177,8 +172,7 @@ function isDirty(shard: WorldShard) {
   return !isSameOverrides(overridesOf(shard), savedOf(shard))
 }
 
-/** 恢复为已保存的设置 */
-function resetShard(shard: WorldShard) {
+function handleResetShard(shard: WorldShard) {
   const saved = savedOf(shard)
   values.value[shard] = Object.fromEntries(
     (worldOptions.value?.[shard] ?? []).map((o) => [o.name, saved[o.name] ?? o.default])
@@ -191,13 +185,13 @@ async function handleSave(shard: WorldShard) {
     dst.value = await saveDstWorld(dstID, { shard, overrides: overridesOf(shard) })
     ElMessage.success(`${SHARDS.find((s) => s.name === shard)?.label}已保存，点击「应用配置」写入服务器`)
   } catch {
-    // 错误提示已由 request 统一处理
+    // 保留当前分片的未保存修改。
   } finally {
     savingShard.value = undefined
   }
 }
 
-// 应用的是已保存的设置；有未保存的修改时先确认，避免误以为修改已经写入服务器
+// 仅下发已保存的配置，有未保存修改时先确认。
 async function handleApply() {
   const dirtyLabels = SHARDS.filter((s) => isDirty(s.name)).map((s) => s.label)
   if (dirtyLabels.length) {
@@ -215,26 +209,23 @@ async function handleApply() {
   isSubmitting.value = true
   try {
     const created = await applyDstWorld(dstID)
-    taskStore.upsert(created, task.value?.id) // 重试时替换掉失败的任务
-    task.value = created
+    track(created)
   } catch {
-    // 错误提示已由 request 统一处理（如 Agent 离线、存档正在执行其他操作）
+    // 下发失败时保留待应用标记。
   } finally {
     isSubmitting.value = false
   }
 }
 
-// 跟随应用任务的状态变化；成功后重新读取存档，以服务端的应用状态为准（不覆盖未保存的修改）
+// 同步应用状态，保留本地未保存的修改。
 watch(
-  () => taskStore.latest,
-  async (latest) => {
-    if (!latest || latest.id !== task.value?.id) return
-    task.value = latest
-    if (latest.status !== 'succeeded') return
+  () => (task.value?.status === 'succeeded' ? task.value.id : undefined),
+  async (id) => {
+    if (!id) return
     try {
       dst.value = await getDst(dstID)
     } catch {
-      // 错误提示已由 request 统一处理
+      // 状态刷新失败不影响已完成的应用任务。
     }
     const tip = dst.value?.status === DST_STATUS_RUNNING ? '，重启存档后生效' : ''
     ElMessage.success(`世界设置已应用到服务器${tip}`)
@@ -259,7 +250,7 @@ function isSameOverrides(a: Record<string, string>, b: Record<string, string>) {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-height: 100%; /* 占满内容区，加载时 loading 显示在可视区域中间 */
+  min-height: 100%;
 }
 
 .card-header {
@@ -283,7 +274,6 @@ function isSameOverrides(a: Record<string, string>, b: Record<string, string>) {
   margin-bottom: 12px;
 }
 
-/* tab 标题上的未保存标记 */
 .dirty-dot {
   display: inline-block;
   width: 6px;

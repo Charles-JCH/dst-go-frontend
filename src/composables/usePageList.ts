@@ -1,14 +1,14 @@
+import { useReactivated } from '@/composables/useReactivated'
 import type { PageParams, PageResult } from '@/types/api'
 import { onMounted, reactive, ref, type Ref } from 'vue'
 
-/** 分页列表的通用状态与加载逻辑，配合 PageTable 组件使用，挂载时自动加载第一页 */
 export function usePageList<T>(fetchList: (params: PageParams) => Promise<PageResult<T>>) {
   const list = ref([]) as Ref<T[]>
   const total = ref(0)
   const isLoading = ref(false)
   const query = reactive<PageParams>({ page: 1, pageSize: 20 })
 
-  let seq = 0 // 快速翻页时，丢弃过期请求的返回结果
+  let seq = 0 // 仅接收最近一次翻页请求的结果
 
   async function load() {
     const current = ++seq
@@ -16,16 +16,23 @@ export function usePageList<T>(fetchList: (params: PageParams) => Promise<PageRe
     try {
       const res = await fetchList({ ...query })
       if (current !== seq) return
+      const lastPage = Math.max(1, Math.ceil(res.total / query.pageSize))
+      if (query.page > lastPage) {
+        query.page = lastPage
+        await load()
+        return
+      }
       list.value = res.list
       total.value = res.total
     } catch {
-      // 错误提示已由 request 统一处理
+      // 刷新失败时保留上次列表。
     } finally {
       if (current === seq) isLoading.value = false
     }
   }
 
   onMounted(load)
+  useReactivated(load)
 
   return { list, total, isLoading, query, load }
 }

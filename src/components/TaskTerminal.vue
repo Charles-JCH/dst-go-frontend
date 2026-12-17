@@ -13,46 +13,66 @@ import { getTaskLogs, type TaskLog } from '@/api/task'
 import { useTaskStore } from '@/stores/task'
 import { nextTick, ref, useTemplateRef, watch } from 'vue'
 
-/** 与后端 ListTaskLogReq 的默认 limit 一致，返回条数等于它说明还有下一批 */
+/** 与后端日志分页的默认条数保持一致。 */
 const BATCH_SIZE = 500
-/** 距离底部小于这个距离视为在底部，新日志到达时自动滚动 */
 const BOTTOM_THRESHOLD = 24
 
-/** 黑底终端样式的任务日志：先分批加载历史日志，再实时追加 */
 const props = withDefaults(defineProps<{ taskID?: number; height?: string }>(), { height: '360px' })
 
 const taskStore = useTaskStore()
 const screen = useTemplateRef<HTMLDivElement>('screen')
 const logs = ref<TaskLog[]>([])
 const isLoading = ref(false)
-/** 用户往上翻看时暂停自动滚动，回到底部后恢复 */
+/** 向上翻阅时暂停自动滚动。 */
 let isFollowing = true
 
-async function load(id: number) {
-  logs.value = []
-  isFollowing = true
-  isLoading.value = true
-  try {
-    let batch: TaskLog[]
-    let afterID = 0
-    do {
-      batch = await getTaskLogs(id, afterID)
-      append(batch)
-      afterID = batch.at(-1)?.id ?? afterID
-    } while (batch.length === BATCH_SIZE && props.taskID === id)
-  } catch {
-    // 错误提示已由 request 统一处理
-  } finally {
-    isLoading.value = false
-  }
-}
+// 切换任务时丢弃旧响应，重连后补查缺失日志。
+watch(
+  [() => props.taskID, () => taskStore.connectionVersion],
+  async ([id], [previousID], onCleanup) => {
+    let isStale = false
+    onCleanup(() => {
+      isStale = true
+    })
+    if (id !== previousID) {
+      logs.value = []
+      isFollowing = true
+    }
+    if (!id) {
+      isLoading.value = false
+      return
+    }
+    // 分页中断时从头补查，避免实时日志的较大 ID 跳过历史记录。
+    let afterID = isLoading.value ? 0 : (logs.value.at(-1)?.id ?? 0)
+    isLoading.value = true
+    try {
+      while (true) {
+        const batch = await getTaskLogs(id, afterID)
+        if (isStale) return
+        append(batch)
+        if (batch.length < BATCH_SIZE) break
+        afterID = batch[batch.length - 1]!.id
+      }
+    } catch {
+      // 保留已加载的日志，重连后补查。
+    } finally {
+      if (!isStale) isLoading.value = false
+    }
+  },
+  { immediate: true }
+)
 
-/** 按 id 去重合并：加载期间推送过来的日志可能与接口返回的重复或先于它到达 */
+/** 历史查询与实时推送可能重叠或乱序，按 ID 合并。 */
 function append(items: TaskLog[]) {
-  const ids = new Set(logs.value.map((l) => l.id))
-  const added = items.filter((l) => !ids.has(l.id))
-  if (!added.length) return
-  logs.value = [...logs.value, ...added].sort((a, b) => a.id - b.id)
+  if (!items.length) return
+  if (items[0]!.id > (logs.value.at(-1)?.id ?? 0)) {
+    logs.value.push(...items)
+  } else {
+    const ids = new Set(logs.value.map((l) => l.id))
+    const added = items.filter((l) => !ids.has(l.id))
+    if (!added.length) return
+    logs.value = [...logs.value, ...added].sort((a, b) => a.id - b.id)
+  }
   if (isFollowing) nextTick(() => screen.value?.scrollTo({ top: screen.value.scrollHeight }))
 }
 
@@ -61,7 +81,6 @@ function handleScroll() {
   if (el) isFollowing = el.scrollHeight - el.scrollTop - el.clientHeight < BOTTOM_THRESHOLD
 }
 
-/** dst 脚本的日志带 [ERROR]、[WARN] 级别，按级别上色 */
 function levelClass(content: string) {
   if (content.includes('[ERROR]')) return 'error'
   if (content.includes('[WARN]')) return 'warn'
@@ -70,16 +89,6 @@ function levelClass(content: string) {
 
 const formatTime = (value: string) => new Date(value).toLocaleTimeString('zh-CN', { hour12: false })
 
-watch(
-  () => props.taskID,
-  (id) => {
-    if (id) load(id)
-    else logs.value = []
-  },
-  { immediate: true }
-)
-
-// 实时追加当前任务的新日志
 watch(
   () => taskStore.latestLog,
   (log) => {

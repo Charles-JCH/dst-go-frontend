@@ -3,7 +3,7 @@
     <template #header>资源使用率（最近 1 小时）</template>
     <el-empty
       v-if="!points.length && !server.metrics"
-      :description="server.agentOnline ? '等待 Agent 上报，约 30 秒一次' : 'Agent 离线，暂无数据'"
+      :description="server.isAgentOnline ? '等待 Agent 上报，约 30 秒一次' : 'Agent 离线，暂无数据'"
       :image-size="80"
     />
     <template v-else>
@@ -35,13 +35,13 @@ import { formatRate, formatUsage, toPercent } from '@/utils/format'
 import { computed, onMounted, shallowRef, watch } from 'vue'
 import MetricsChart, { type ChartSeries } from './MetricsChart.vue'
 
-/** 与后端 cache.MetricsRetention 一致 */
+/** 与后端缓存保留时长保持一致。 */
 const RETENTION_MS = 60 * 60 * 1000
 
 const props = defineProps<{ server: Server }>()
 
 const taskStore = useTaskStore()
-/** 历史采样点，按时间升序；只整体替换，不做深层响应式 */
+/** 采样按时间升序排列，整批替换以避免深层响应式开销。 */
 const points = shallowRef<ServerMetrics[]>([])
 
 onMounted(async () => {
@@ -49,7 +49,6 @@ onMounted(async () => {
   if (res) points.value = res.list
 })
 
-// 收到本服务器的新采样点时追加，并去掉超过 1 小时的点
 watch(
   () => taskStore.metrics,
   (event) => {
@@ -75,7 +74,6 @@ const stats = computed(() => {
   ]
 })
 
-/** 把采样点转为图表数据，value 返回 null 的点跳过 */
 function toSeries(name: string, value: (p: ServerMetrics) => number | null): ChartSeries {
   const data: [number, number][] = []
   for (const p of points.value) {

@@ -23,7 +23,6 @@
 <script setup lang="ts">
 defineProps<{ data: object[]; total: number; isLoading?: boolean }>()
 
-// 页码或每页数量变化时触发，父组件在此重新加载数据
 const emit = defineEmits<{ change: [] }>()
 
 const page = defineModel<number>('page', { required: true })

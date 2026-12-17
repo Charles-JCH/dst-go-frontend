@@ -16,7 +16,6 @@ const route = useRoute()
 </script>
 
 <style scoped>
-/* 背景图随明暗主题切换：useDark 在 html 上加 dark 类，浏览器只下载当前生效的那张 */
 .auth {
   position: relative;
   display: flex;
@@ -26,7 +25,6 @@ const route = useRoute()
   background: url('@/assets/images/background_light.webp') center / cover no-repeat;
 }
 
-/* 不能用 :global(html.dark) .auth：Vue 会只保留 :global 里的部分，规则变成作用在 html 上 */
 html.dark .auth {
   background-image: url('@/assets/images/background_dark.webp');
 }
@@ -37,13 +35,7 @@ html.dark .auth {
   right: 24px;
 }
 
-/*
- * 登录框用羊皮纸木框做背景，九宫格切分（border-image）：
- * 原图 570×360，四角和顶部骷髅不变形，只有左右两边和中间纸面随表单高度伸缩。
- * 切分 上80 右64 下70 左64（原图像素），宽 460px 时按 0.807 缩放得到边框宽度。
- * 纸面在明暗模式下都是浅色，框内统一用深棕色文字，不跟随暗色主题。
- * 选择器写成 .auth .card：Element Plus 暗色样式 html.dark .el-card 会重设卡片背景和输入框底色，优先级要比它高
- */
+/* 九宫格按原图像素切分，固定四角，边框宽度按显示比例缩放。 */
 .auth .card {
   --el-card-bg-color: transparent;
   --el-card-border-color: rgb(90 67 48 / 30%);
@@ -77,11 +69,7 @@ html.dark .auth {
   color: #7a4a1e;
 }
 
-/*
- * 登录、注册、找回密码的主按钮（各页面的 .submit）用木板做背景。
- * 原图裁掉透明边后 197×66，横向三段切分：两端 28px（弧形切角和钉子）不变形，中间木纹横向拉伸；
- * 高度 44px 时按 2/3 缩放，两端各 19px
- */
+/* 按钮两端固定，仅拉伸中间纹理。 */
 .card :deep(.submit) {
   --el-button-text-color: #fff3dc;
   --el-button-hover-text-color: #fff3dc;
@@ -114,7 +102,7 @@ html.dark .auth {
   filter: brightness(0.9);
 }
 
-/* 去掉加载中的半透明白色遮罩，它只盖住中间一段，会在木板上显出一块发白的矩形 */
+/* 避免加载遮罩只覆盖按钮中段。 */
 .card :deep(.submit.is-loading::before) {
   display: none;
 }

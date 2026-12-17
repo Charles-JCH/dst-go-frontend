@@ -27,7 +27,6 @@ import AppSidebar from './components/AppSidebar.vue'
 const isCollapsed = ref(false)
 const taskStore = useTaskStore()
 
-// 进入主页面后建立实时连接，退出登录离开主页面时断开
 onMounted(taskStore.connect)
 onUnmounted(taskStore.disconnect)
 </script>
@@ -37,10 +36,7 @@ onUnmounted(taskStore.disconnect)
   height: 100%;
 }
 
-/*
- * 外框不滚动，由侧边栏内的菜单区域自己滚动；内容超出时直接裁掉，不出现滚动条。
- * 折叠不加宽度动画：动画期间内容区每帧都在变宽，页面元素多时（如存档详情的世界设置）会明显卡顿
- */
+/* 禁用宽度过渡，避免复杂表单逐帧重排。 */
 .el-aside {
   overflow: hidden;
   background-color: var(--el-bg-color);

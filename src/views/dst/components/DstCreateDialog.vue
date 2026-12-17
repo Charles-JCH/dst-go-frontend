@@ -8,11 +8,12 @@
     <template v-if="step === 0">
       <el-form ref="initFormRef" :model="initForm" :rules="initRules" label-width="100px" :disabled="isInitLocked">
         <el-form-item label="服务器" prop="serverID">
-          <el-select v-model="initForm.serverID" placeholder="请选择服务器" @change="handleServerChange">
-            <el-option v-for="s in servers" :key="s.id" :label="s.name" :value="s.id" :disabled="!hasDst(s)">
-              {{ s.name }}{{ hasDst(s) ? '' : '（未部署饥荒）' }}
-            </el-option>
-          </el-select>
+          <ServerSelect
+            v-model="initForm.serverID"
+            require-dst
+            placeholder="请选择服务器"
+            @change="handleServerChange"
+          />
         </el-form-item>
         <el-form-item label="槽位" prop="slot">
           <el-select v-model="initForm.slot" :disabled="!initForm.serverID" placeholder="请选择槽位">
@@ -62,7 +63,7 @@
 
     <template v-else>
       <el-form ref="infoFormRef" :model="infoForm" :rules="infoRules" label-width="100px" :disabled="isCreating">
-        <DstInfoFields v-model="infoForm" />
+        <DstInfoFields v-if="initForm.serverID" v-model="infoForm" :serverID="initForm.serverID" />
         <el-form-item label="房间密码" prop="password">
           <el-input v-model="infoForm.password" type="password" show-password placeholder="不填写表示不设密码" />
         </el-form-item>
@@ -94,10 +95,10 @@
 
 <script setup lang="ts">
 import { createDst, getDstList, initDst } from '@/api/dst'
-import type { Server } from '@/api/server'
-import { isTaskActive, type Task } from '@/api/task'
+import ServerSelect from './ServerSelect.vue'
+import { isTaskActive } from '@/api/task'
 import TaskTerminal from '@/components/TaskTerminal.vue'
-import { useTaskStore } from '@/stores/task'
+import { useTrackedTask } from '@/composables/useTrackedTask'
 import {
   clusterTokenRules,
   DST_SLOT_COUNT,
@@ -110,12 +111,9 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { computed, reactive, ref, watch } from 'vue'
 import DstInfoFields from './DstInfoFields.vue'
 
-/** 新增存档分两步：先在服务器上初始化默认存档，再填写存档信息写入配置；第二步成功后存档才保存 */
-defineProps<{ servers: Server[] }>()
 const emit = defineEmits<{ success: [] }>()
 const isVisible = defineModel<boolean>({ required: true })
 
-const taskStore = useTaskStore()
 const step = ref(0)
 const isSubmitting = ref(false)
 const initFormRef = ref<FormInstance>()
@@ -127,14 +125,13 @@ const initForm = reactive({
   clusterToken: ''
 })
 const infoForm = ref({ name: '', description: '', maxPlayers: 6, mods: [] as string[], password: '' })
-const initTask = ref<Task>()
-const createTask = ref<Task>()
-/** 所选服务器已被占用的槽位 */
+const { task: initTask, track: trackInit } = useTrackedTask()
+const { task: createTask, track: trackCreate } = useTrackedTask()
 const usedSlots = ref<number[]>([])
 
 const isInitActive = computed(() => !!initTask.value && isTaskActive(initTask.value))
 const isCreating = computed(() => !!createTask.value && isTaskActive(createTask.value))
-/** 初始化开始后锁定服务器、槽位和令牌，失败后才能修改并重新初始化 */
+/** 初始化后锁定服务器、槽位和令牌，失败时允许重选。 */
 const isInitLocked = computed(() => !!initTask.value && initTask.value.status !== 'failed')
 
 const initRules: FormRules = {
@@ -150,9 +147,6 @@ const infoRules: FormRules = {
   password: dstPasswordRules(false)
 }
 
-const hasDst = (server: Server) => server.gameEnv.some((e) => e.code === 'dst')
-
-/** 每次打开都从第一步开始；上次初始化好但未完成第二步的存档需要重新初始化 */
 function handleOpen() {
   step.value = 0
   Object.assign(initForm, { serverID: undefined, slot: undefined, clusterToken: '' })
@@ -162,7 +156,6 @@ function handleOpen() {
   usedSlots.value = []
 }
 
-// 换服务器后清空已选槽位，并查询该服务器已占用的槽位
 async function handleServerChange(serverID: number) {
   initForm.slot = undefined
   usedSlots.value = []
@@ -170,7 +163,7 @@ async function handleServerChange(serverID: number) {
     const res = await getDstList({ serverID, page: 1, pageSize: DST_SLOT_COUNT })
     if (initForm.serverID === serverID) usedSlots.value = res.list.map((d) => d.slot)
   } catch {
-    // 错误提示已由 request 统一处理；提交时后端仍会校验槽位
+    // 提交时由后端再次确认槽位可用性。
   }
 }
 
@@ -185,10 +178,9 @@ async function handleInit() {
       slot: initForm.slot!,
       clusterToken: initForm.clusterToken.trim()
     })
-    taskStore.upsert(task, initTask.value?.id) // 重新初始化时替换掉失败的任务
-    initTask.value = task
+    trackInit(task)
   } catch {
-    // 错误提示已由 request 统一处理（如 Agent 离线、服务器正在执行其他操作）
+    // 初始化请求失败时允许重新选择槽位。
   } finally {
     isSubmitting.value = false
   }
@@ -201,24 +193,18 @@ async function handleCreate() {
   isSubmitting.value = true
   try {
     const task = await createDst({ ...infoForm.value, initTaskID: initTask.value.id })
-    taskStore.upsert(task, createTask.value?.id)
-    createTask.value = task
+    trackCreate(task)
   } catch {
-    // 错误提示已由 request 统一处理
+    // 保留初始化任务，允许重试创建。
   } finally {
     isSubmitting.value = false
   }
 }
 
-// 跟随任务状态变化；创建成功即完成
 watch(
-  () => taskStore.latest,
-  (latest) => {
-    if (!latest) return
-    if (latest.id === initTask.value?.id) initTask.value = latest
-    if (latest.id !== createTask.value?.id) return
-    createTask.value = latest
-    if (latest.status === 'succeeded') {
+  () => createTask.value?.status,
+  (status) => {
+    if (status === 'succeeded') {
       ElMessage.success('存档创建成功')
       isVisible.value = false
       emit('success')

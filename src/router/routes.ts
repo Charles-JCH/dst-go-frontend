@@ -1,9 +1,8 @@
 import { FolderOpened, Monitor, Odometer } from '@element-plus/icons-vue'
-import { RouterView, type RouteRecordRaw } from 'vue-router'
+import type { RouteRecordRaw } from 'vue-router'
 
 export const routes: RouteRecordRaw[] = [
   {
-    // 认证页面共用 AuthLayout：登录、注册、忘记密码（子路由使用绝对路径）
     path: '/auth',
     redirect: '/login',
     component: () => import('@/layouts/AuthLayout.vue'),
@@ -41,24 +40,38 @@ export const routes: RouteRecordRaw[] = [
       },
       {
         path: 'server',
-        component: RouterView,
         meta: { title: '云服务器', icon: Monitor },
         children: [
-          { path: '', name: 'ServerList', component: () => import('@/views/server/index.vue') },
+          {
+            path: '',
+            name: 'ServerList',
+            component: () => import('@/views/server/index.vue'),
+            meta: { keepAlive: true }
+          },
           {
             path: ':id',
             name: 'ServerDetail',
             component: () => import('@/views/server/ServerDetail.vue'),
             meta: { title: '服务器详情' }
+          },
+          {
+            path: ':id/mods/:gameCode',
+            name: 'ServerMods',
+            component: () => import('@/views/server/ServerMods.vue'),
+            meta: { title: '模组管理' }
           }
         ]
       },
       {
         path: 'dst',
-        component: RouterView,
         meta: { title: '存档管理', icon: FolderOpened },
         children: [
-          { path: '', name: 'DstList', component: () => import('@/views/dst/index.vue') },
+          {
+            path: '',
+            name: 'DstList',
+            component: () => import('@/views/dst/index.vue'),
+            meta: { keepAlive: true }
+          },
           {
             path: ':id',
             name: 'DstDetail',

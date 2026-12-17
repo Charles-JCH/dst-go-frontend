@@ -5,7 +5,6 @@ export type TaskStatus = 'pending' | 'running' | 'succeeded' | 'failed'
 
 export type TaskStage = 'queued' | 'connecting' | 'uploading' | 'installing' | 'waiting_online' | 'executing'
 
-/** 任务类型，与后端 entity.TaskType 一致 */
 export const TASK_TYPE_AGENT_INSTALL = 'agent_install'
 export const TASK_TYPE_GAME_DEPLOY = 'game_deploy'
 export const TASK_TYPE_GAME_UPDATE = 'game_update'
@@ -17,7 +16,6 @@ export const TASK_TYPE_DST_STATUS = 'dst_status'
 export const TASK_TYPE_DST_DELETE = 'dst_delete'
 export const TASK_TYPE_DST_WORLD = 'dst_world'
 
-/** 与后端 TaskResp 对应 */
 export interface Task {
   id: number
   name: string
@@ -40,7 +38,6 @@ export type TaskListParams = PageParams & {
   resourceID?: number
 }
 
-/** 任务状态的显示文字和标签颜色 */
 export const TASK_STATUS_MAP: Record<TaskStatus, { label: string; type: 'info' | 'primary' | 'success' | 'danger' }> = {
   pending: { label: '待执行', type: 'info' },
   running: { label: '执行中', type: 'primary' },
@@ -48,7 +45,6 @@ export const TASK_STATUS_MAP: Record<TaskStatus, { label: string; type: 'info' |
   failed: { label: '失败', type: 'danger' }
 }
 
-/** 任务执行步骤的显示文字 */
 export const TASK_STAGE_MAP: Record<TaskStage, string> = {
   queued: '排队中',
   connecting: '连接服务器',
@@ -58,7 +54,6 @@ export const TASK_STAGE_MAP: Record<TaskStage, string> = {
   executing: '执行中'
 }
 
-/** 与后端 TaskLogResp 对应 */
 export interface TaskLog {
   id: number
   taskID: number
@@ -66,13 +61,22 @@ export interface TaskLog {
   createdAt: string
 }
 
-/** 进行中的任务：待执行或执行中 */
 export const isTaskActive = (task: Task) => task.status === 'pending' || task.status === 'running'
+
+export const getTask = (id: number) => http.get<Task>(`/tasks/${id}`)
 
 export const getTaskList = (params: TaskListParams) => http.get<PageResult<Task>>('/tasks', params)
 
-/** 查询待执行和执行中的任务 */
-export const getActiveTasks = () => http.get<Task[]>('/tasks/active')
+export async function getActiveTasks() {
+  const tasks: Task[] = []
+  let beforeID = 0
+  while (true) {
+    const batch = await http.get<Task[]>('/tasks/active', { beforeID })
+    tasks.push(...batch)
+    if (batch.length < 100) return tasks
+    beforeID = batch[batch.length - 1]!.id
+  }
+}
 
-/** 分批查询任务日志，afterID 为上一批最后一条日志的 id */
+/** afterID 为上一批最后一条日志的 ID。 */
 export const getTaskLogs = (id: number, afterID = 0) => http.get<TaskLog[]>(`/tasks/${id}/logs`, { afterID })

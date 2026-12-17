@@ -56,7 +56,7 @@ async function handleRetry(task: Task) {
   try {
     taskStore.upsert(await installAgent(task.resourceID), task.id)
   } catch {
-    // 错误提示已由 request 统一处理
+    // 新任务未创建，保留原任务的重试入口。
   } finally {
     retrying.value = undefined
   }

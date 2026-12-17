@@ -18,7 +18,6 @@
         <template #title>{{ item.meta?.title }}</template>
       </el-menu-item>
     </el-menu>
-    <!-- 折叠后宽度只有 64px，图片缩得太小看不清，直接隐藏 -->
     <img v-if="!isCollapsed" :src="sideImage" alt="" class="side-image" />
   </div>
 </template>
@@ -41,7 +40,6 @@ const menus = computed(
 </script>
 
 <style scoped>
-/* 菜单占满剩余高度，菜单多时在自己的区域内滚动，不与底部图片重叠 */
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -63,7 +61,7 @@ const menus = computed(
   height: 40px;
 }
 
-/* 展开过渡时宽度还很窄，文字不换行、横向超出直接裁掉，避免一闪而过的滚动条 */
+/* 折叠过渡时避免文字换行和横向滚动。 */
 .menu {
   flex: 1;
   overflow-x: hidden;
@@ -80,7 +78,7 @@ const menus = computed(
   user-select: none;
 }
 
-/* 窗口太矮时优先保证菜单可用 */
+/* 高度不足时优先保留菜单空间。 */
 @media (max-height: 600px) {
   .side-image {
     display: none;

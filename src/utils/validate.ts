@@ -1,7 +1,5 @@
 import type { FormItemRule } from 'element-plus'
 
-// 规则与后端 request 结构体的 binding 校验保持一致
-
 export const phoneRules: FormItemRule[] = [
   { required: true, message: '请输入手机号', trigger: 'blur' },
   { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }
@@ -35,7 +33,6 @@ export const smsCodeRules: FormItemRule[] = [
   { pattern: /^\d{6}$/, message: '短信验证码为 6 位数字', trigger: 'blur' }
 ]
 
-/** 与后端 linuxuser 校验一致：小写字母或下划线开头，最长 32 位 */
 export const linuxUserRules: FormItemRule[] = [
   { required: true, message: '请输入 SSH 用户名', trigger: 'blur' },
   { pattern: /^[a-z_][a-z0-9_-]{0,31}$/, message: '用户名只能包含小写字母、数字、- 和 _', trigger: 'blur' }
@@ -51,7 +48,6 @@ function isIPv6(value: string) {
   }
 }
 
-/** 后端 ip 校验同时支持 IPv4 和 IPv6 */
 export const ipRules: FormItemRule[] = [
   { required: true, message: '请输入服务器 IP', trigger: 'blur' },
   {
@@ -61,12 +57,11 @@ export const ipRules: FormItemRule[] = [
   }
 ]
 
-/** 存档槽位数，与后端 CreateDstReq.Slot 一致 */
+/** 与后端初始化槽位上限保持一致。 */
 export const DST_SLOT_COUNT = 5
 
-/** 与后端 singleline 一致：内容会写入游戏配置文件，不能含换行等控制字符 */
+/** 配置文件字段禁止换行和控制字符。 */
 const SINGLE_LINE = /^[^\p{Cc}]*$/u
-/** 与后端 printascii 一致 */
 const PRINTABLE_ASCII = /^[\x20-\x7E]*$/
 
 export const dstNameRules: FormItemRule[] = [
@@ -92,14 +87,8 @@ export const clusterTokenRules = (isRequired: boolean): FormItemRule[] => [
   { pattern: PRINTABLE_ASCII, message: '令牌格式不正确', trigger: 'blur' }
 ]
 
-/** 与后端一致：最多 200 个，每个为不超过 32 位的数字 */
-export const modsRules: FormItemRule[] = [
-  {
-    validator: (_rule, value: string[], callback) => {
-      if (value.length > 200) return callback(new Error('模组最多 200 个'))
-      const invalid = value.find((id) => !/^\d{1,32}$/.test(id))
-      callback(invalid ? new Error(`模组 ID「${invalid}」不正确，应为创意工坊的数字 ID`) : undefined)
-    },
-    trigger: 'change'
-  }
+export const modIDRules: FormItemRule[] = [
+  { pattern: /^[1-9]\d{0,19}$/, required: true, message: '请输入有效的创意工坊数字 ID', trigger: 'blur' }
 ]
+
+export const modsRules: FormItemRule[] = [{ type: 'array', max: 200, message: '模组最多 200 个', trigger: 'change' }]

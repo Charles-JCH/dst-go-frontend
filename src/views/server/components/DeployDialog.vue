@@ -71,10 +71,11 @@
 <script setup lang="ts">
 import { getGameEnvList } from '@/api/gameEnv'
 import { deployGame, type GameEnv, type Server } from '@/api/server'
-import { isTaskActive, TASK_STATUS_MAP, TASK_TYPE_GAME_DEPLOY, type Task } from '@/api/task'
+import { isTaskActive, TASK_STATUS_MAP, TASK_TYPE_GAME_DEPLOY } from '@/api/task'
 import TaskTerminal from '@/components/TaskTerminal.vue'
+import { useTrackedTask } from '@/composables/useTrackedTask'
 import { useTaskStore } from '@/stores/task'
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 
 const isVisible = defineModel<boolean>({ required: true })
 const props = defineProps<{ server: Server }>()
@@ -83,7 +84,7 @@ const taskStore = useTaskStore()
 const step = ref(0)
 const gameEnvs = ref<GameEnv[]>([])
 const gameCode = ref('')
-const task = ref<Task>()
+const { task, track } = useTrackedTask()
 const isLoadingEnvs = ref(false)
 const isSubmitting = ref(false)
 
@@ -91,7 +92,7 @@ const gameName = computed(() => gameEnvs.value.find((e) => e.code === gameCode.v
 
 const isDeployed = (code: string) => props.server.gameEnv.some((e) => e.code === code)
 
-/** 打开时如果已有进行中的部署，直接显示它的日志 */
+/** 重新打开时继续跟踪进行中的部署。 */
 async function handleOpen() {
   const active = taskStore.tasks.find(
     (t) => t.type === TASK_TYPE_GAME_DEPLOY && t.resourceID === props.server.id && isTaskActive(t)
@@ -103,7 +104,7 @@ async function handleOpen() {
   isLoadingEnvs.value = true
   gameEnvs.value = await getGameEnvList().catch(() => [])
   isLoadingEnvs.value = false
-  // 恢复进行中部署的游戏，部署失败后"重新部署"要用到
+  // 恢复原部署目标，供失败重试使用。
   if (active) gameCode.value = gameEnvs.value.find((e) => `部署${e.name}` === active.name)?.code ?? ''
 }
 
@@ -111,22 +112,13 @@ async function handleDeploy() {
   isSubmitting.value = true
   try {
     const created = await deployGame(props.server.id, gameCode.value)
-    taskStore.upsert(created, task.value?.id) // 重新部署时替换掉失败的任务
-    task.value = created
+    track(created)
   } catch {
-    // 错误提示已由 request 统一处理（如 Agent 离线、服务器正在执行其他操作）
+    // 保留所选游戏，允许重试部署。
   } finally {
     isSubmitting.value = false
   }
 }
-
-// 跟随任务状态变化
-watch(
-  () => taskStore.latest,
-  (latest) => {
-    if (latest && latest.id === task.value?.id) task.value = latest
-  }
-)
 </script>
 
 <style scoped>

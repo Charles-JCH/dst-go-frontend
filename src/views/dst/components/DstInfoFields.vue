@@ -1,5 +1,4 @@
 <template>
-  <!-- 新建和编辑共用的存档信息表单项，放在父组件的 el-form 中，校验规则由父组件提供 -->
   <el-form-item label="名称" prop="name">
     <el-input v-model="info.name" maxlength="64" placeholder="大厅中显示的房间名" />
   </el-form-item>
@@ -14,16 +13,44 @@
       v-model="info.mods"
       multiple
       filterable
-      allow-create
-      default-first-option
+      clearable
+      :loading="isLoading"
       :reserve-keyword="false"
-      placeholder="输入创意工坊模组 ID 后回车"
-    />
+      placeholder="选择要启用的模组"
+      no-data-text="服务器还没有添加模组"
+    >
+      <el-option v-for="mod in options" :key="mod.modID" :label="mod.modName || mod.modID" :value="mod.modID">
+        {{ mod.modName || '未知模组' }}（{{ mod.modID }}）
+      </el-option>
+      <template v-if="hasMore" #footer>
+        <el-button link type="primary" :loading="isLoading" @click="handleLoadMore">加载更多模组</el-button>
+      </template>
+    </el-select>
+    <div class="hint">只能选择服务器已添加的模组，请先到服务器详情的“模组管理”中添加</div>
   </el-form-item>
 </template>
 
 <script setup lang="ts">
 import type { DstInfo } from '@/api/dst'
+import { getServerMods } from '@/api/servermod'
+import { usePagedOptions } from '@/composables/usePagedOptions'
+import { watch } from 'vue'
 
+const props = defineProps<{
+  serverID: number
+}>()
 const info = defineModel<DstInfo>({ required: true })
+
+const { options, isLoading, hasMore, handleLoadMore, reset } = usePagedOptions((params) =>
+  getServerMods(props.serverID, 'dst', params)
+)
+watch(() => props.serverID, reset, { immediate: true })
 </script>
+
+<style scoped>
+.hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+}
+</style>

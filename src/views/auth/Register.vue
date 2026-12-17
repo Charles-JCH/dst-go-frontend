@@ -62,7 +62,7 @@ async function handleRegister() {
     ElMessage.success('注册成功')
     router.replace('/')
   } catch {
-    // 错误提示已由 request 统一处理
+    // 保留注册信息，允许修改后重新提交。
   } finally {
     isLoading.value = false
   }

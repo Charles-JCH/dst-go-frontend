@@ -4,7 +4,6 @@ import { useUserStore } from '@/stores/user'
 import type { ApiResponse } from '@/types/api'
 import axios, { type AxiosError, type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 
-/** 业务成功的 code，与后端统一响应一致 */
 const SUCCESS_CODE = 200
 const TOKEN_HEADER = 'Authorization'
 const TOKEN_PREFIX = 'Bearer '
@@ -13,7 +12,7 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL
 
 const service = axios.create({ baseURL: BASE_URL, timeout: 15000 })
 
-// 刷新凭证由后端写入 HttpOnly Cookie 且一次性有效，多个请求同时过期时必须共用同一次刷新
+// 刷新凭证仅可使用一次，并发请求共用同一次刷新。
 let refreshing: Promise<string> | null = null
 
 function refreshAccessToken() {
@@ -34,6 +33,7 @@ service.interceptors.request.use((config) => {
 
 type RetryConfig = InternalAxiosRequestConfig & { isRetried?: boolean }
 
+// 统一提示请求错误，页面仅处理自身状态。
 service.interceptors.response.use(
   (response) => {
     const body = response.data as ApiResponse
@@ -47,7 +47,7 @@ service.interceptors.response.use(
     const userStore = useUserStore()
     const config = error.config as RetryConfig | undefined
 
-    // 已登录状态下的 401：用刷新凭证换新的 accessToken，成功后重发原请求（只重试一次）
+    // 刷新成功后仅重试一次原请求。
     if (error.response?.status === 401 && userStore.accessToken && config && !config.isRetried) {
       try {
         userStore.setAccessToken(await refreshAccessToken())
@@ -70,7 +70,6 @@ function request<T>(config: AxiosRequestConfig): Promise<T> {
   return service.request<ApiResponse<T>>(config).then((res) => res.data.data)
 }
 
-/** 业务接口统一通过 http.xxx 调用，返回值已剥离统一响应体，直接得到 data */
 export const http = {
   get: <T>(url: string, params?: object, config?: AxiosRequestConfig) =>
     request<T>({ ...config, url, method: 'get', params }),

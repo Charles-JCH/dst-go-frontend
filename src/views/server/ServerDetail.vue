@@ -9,13 +9,15 @@
           <el-descriptions-item label="SSH 端口">{{ server.port }}</el-descriptions-item>
           <el-descriptions-item label="SSH 用户名">{{ server.username }}</el-descriptions-item>
           <el-descriptions-item label="Agent">
-            <el-tag v-if="isInstalling(serverID)" type="primary">{{ server.agentOnline ? '更新中' : '连接中' }}</el-tag>
+            <el-tag v-if="isInstalling(serverID)" type="primary">{{
+              server.isAgentOnline ? '更新中' : '连接中'
+            }}</el-tag>
             <template v-else>
-              <el-tag :type="server.agentOnline ? 'success' : 'info'">{{
-                server.agentOnline ? '在线' : '离线'
+              <el-tag :type="server.isAgentOnline ? 'success' : 'info'">{{
+                server.isAgentOnline ? '在线' : '离线'
               }}</el-tag>
-              <el-button link type="primary" class="install" @click="install(server)">
-                {{ server.agentOnline ? '更新 Agent' : '重新连接' }}
+              <el-button link type="primary" class="install" @click="handleInstall(server)">
+                {{ server.isAgentOnline ? '更新 Agent' : '重新连接' }}
               </el-button>
             </template>
           </el-descriptions-item>
@@ -34,8 +36,8 @@
         <template #header>
           <div class="card-header">
             <span>游戏环境</span>
-            <el-tooltip :disabled="server.agentOnline" content="Agent 离线，请先重新连接">
-              <el-button type="primary" :icon="Plus" :disabled="!server.agentOnline" @click="isDeployVisible = true">
+            <el-tooltip :disabled="server.isAgentOnline" content="Agent 离线，请先重新连接">
+              <el-button type="primary" :icon="Plus" :disabled="!server.isAgentOnline" @click="isDeployVisible = true">
                 部署游戏
               </el-button>
             </el-tooltip>
@@ -49,13 +51,20 @@
               <el-tag v-else type="success">已部署</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="160">
+          <el-table-column label="操作" width="240">
             <template #default="{ row }: { row: GameEnv }">
+              <el-button link type="primary" @click="handleOpenMods(row)">模组管理</el-button>
               <el-button v-if="activeUpdateTask" link type="primary" @click="handleOpenLogs(activeUpdateTask)">
                 查看日志
               </el-button>
-              <el-tooltip v-else :disabled="server.agentOnline" content="Agent 离线，请先重新连接">
-                <el-button link type="primary" :disabled="!server.agentOnline" @click="handleUpdateGame(row)">
+              <el-tooltip v-else :disabled="server.isAgentOnline" content="Agent 离线，请先重新连接">
+                <el-button
+                  link
+                  type="primary"
+                  :disabled="!server.isAgentOnline"
+                  :loading="pending.has(serverID)"
+                  @click="handleUpdateGame(row)"
+                >
                   检查更新
                 </el-button>
               </el-tooltip>
@@ -105,6 +114,7 @@ import {
   type TaskStage
 } from '@/api/task'
 import TaskLogDialog from '@/components/TaskLogDialog.vue'
+import { useSubmitting } from '@/composables/useSubmitting'
 import { useAgentInstall } from '@/composables/useAgentInstall'
 import { useTaskStore } from '@/stores/task'
 import { formatBytes, formatDateTime } from '@/utils/format'
@@ -116,13 +126,14 @@ import ServerMetricsCard from './components/ServerMetricsCard.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { pending, submit } = useSubmitting()
 const serverID = Number(route.params.id)
 
 const server = ref<Server>()
 const tasks = ref<Task[]>([])
 const isLoading = ref(true)
 const taskStore = useTaskStore()
-const { isInstalling, install } = useAgentInstall()
+const { isInstalling, install: handleInstall } = useAgentInstall()
 const isLogVisible = ref(false)
 const logTask = ref<Task>()
 const isDeployVisible = ref(false)
@@ -132,30 +143,29 @@ async function loadTasks() {
   tasks.value = res.list
 }
 
+function handleOpenMods(env: GameEnv) {
+  router.push({ name: 'ServerMods', params: { id: serverID, gameCode: env.code } })
+}
+
 function handleOpenLogs(task: Task) {
   logTask.value = task
   isLogVisible.value = true
 }
 
-/** 进行中的游戏更新任务；同一台服务器同时只执行一个命令，按类型即可找到 */
+/** 同一服务器的命令互斥，按类型即可定位当前更新任务。 */
 const activeUpdateTask = computed(() =>
   taskStore.tasks.find((t) => t.type === TASK_TYPE_GAME_UPDATE && t.resourceID === serverID && isTaskActive(t))
 )
 
-// 检查更新：下载新版本可能需要几分钟，打开日志窗口查看进度
-async function handleUpdateGame(env: GameEnv) {
-  try {
+function handleUpdateGame(env: GameEnv) {
+  submit(serverID, 'update', async () => {
     await ElMessageBox.confirm(
       `将检查${env.name}是否有新版本，有新版本时自动下载更新。更新前需要先停止该服务器上所有运行中的存档，已是最新版本时不受影响。`,
       '检查更新',
       { type: 'info' }
     )
-    const task = await updateGame(serverID, env.code)
-    taskStore.upsert(task)
-    handleOpenLogs(task)
-  } catch {
-    // 取消，或下发失败（错误提示已由 request 统一处理，如服务器正在执行其他操作）
-  }
+    handleOpenLogs(taskStore.upsert(await updateGame(serverID, env.code)))
+  })
 }
 
 onMounted(async () => {
@@ -163,13 +173,12 @@ onMounted(async () => {
     const [serverInfo] = await Promise.all([getServer(serverID), loadTasks()])
     server.value = serverInfo
   } catch {
-    router.replace('/server') // 服务器不存在或无权访问，错误提示已由 request 统一处理
+    router.replace('/server')
   } finally {
     isLoading.value = false
   }
 })
 
-// 本服务器的任务有变化时刷新任务列表，任务结束时刷新 Agent 在线状态
 watch(
   () => taskStore.latest,
   async (task) => {
@@ -179,17 +188,15 @@ watch(
   }
 )
 
-// Agent 上线或下线时更新在线状态
 watch(
   () => taskStore.agentStatus,
   (status) => {
     if (!server.value || status?.serverID !== serverID) return
-    server.value.agentOnline = status.online
-    if (!status.online) server.value.metrics = null // 离线后不再显示过期的当前值
+    server.value.isAgentOnline = status.isOnline
+    if (!status.isOnline) server.value.metrics = null
   }
 )
 
-// Agent 随心跳上报资源使用情况时更新当前值（历史曲线由 ServerMetricsCard 自己追加）
 watch(
   () => taskStore.metrics,
   (event) => {
@@ -199,7 +206,6 @@ watch(
   }
 )
 
-// Agent 上报系统配置时更新基本信息
 watch(
   () => taskStore.sysInfo,
   (info) => {
@@ -219,7 +225,7 @@ const dateTime = (_row: unknown, _col: unknown, value: string) => formatDateTime
   display: flex;
   flex-direction: column;
   gap: 16px;
-  min-height: 100%; /* 占满内容区，加载时 loading 显示在可视区域中间 */
+  min-height: 100%;
 }
 
 .install {

@@ -14,11 +14,10 @@ use([LineChart, GridComponent, LegendComponent, TitleComponent, TooltipComponent
 
 export interface ChartSeries {
   name: string
-  /** [时间戳(毫秒), 数值] */
+  /** 时间戳（毫秒）和采样值 */
   data: [number, number][]
 }
 
-/** 资源使用情况折线图；formatter 格式化纵轴和提示框里的数值 */
 const props = defineProps<{
   title: string
   series: ChartSeries[]
@@ -36,7 +35,7 @@ function render() {
   })
 }
 
-/** 明暗切换时 ECharts 需要重新创建实例才能换主题 */
+/** 切换主题时需重建 ECharts 实例。 */
 function create() {
   chart?.dispose()
   if (!container.value) return

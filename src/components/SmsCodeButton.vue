@@ -18,7 +18,7 @@ import { sendSMSCode, type SMSScene } from '@/api/auth'
 import CaptchaInput from '@/components/CaptchaInput.vue'
 import { onUnmounted, reactive, ref } from 'vue'
 
-// phone：要发送的手机号；scene：短信场景；validate：发送前校验手机号，校验失败需抛出异常
+// validate 校验失败时抛出异常，中止发送。
 const props = defineProps<{ phone: string; scene: SMSScene; validate?: () => Promise<unknown> }>()
 
 const COUNTDOWN = 60
@@ -33,7 +33,7 @@ async function handleOpen() {
   try {
     await props.validate?.()
   } catch {
-    return // 表单已提示手机号错误
+    return
   }
   isVisible.value = true
 }
@@ -47,7 +47,7 @@ async function handleSend() {
   try {
     await sendSMSCode({ phone: props.phone, scene: props.scene, captchaID: captcha.id, captchaCode: captcha.code })
   } catch {
-    captchaRef.value?.refresh() // 验证码一次性有效，失败后需要刷新
+    captchaRef.value?.refresh() // 图形验证码已消费
     return
   } finally {
     isLoading.value = false

@@ -51,7 +51,7 @@ async function handleLogin() {
     userStore.setAccessToken(accessToken)
     router.replace((route.query.redirect as string) || '/')
   } catch {
-    captchaRef.value?.refresh() // 验证码一次性有效，失败后需要刷新
+    captchaRef.value?.refresh() // 图形验证码已消费
   } finally {
     isLoading.value = false
   }
