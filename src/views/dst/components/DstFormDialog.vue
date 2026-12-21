@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="isVisible" title="编辑存档" width="560px" destroy-on-close @open="handleOpen">
+  <el-dialog v-model="isVisible" title="编辑存档" width="560px" destroy-on-close>
     <el-form ref="formRef" :model="form" :rules="rules" label-width="100px" :disabled="isSaving">
       <!-- 服务器和槽位决定存档目录与端口，创建后不可更改。 -->
       <el-form-item label="服务器">
@@ -82,12 +82,17 @@ const rules = computed<FormRules>(() => ({
   clusterToken: clusterTokenRules(false)
 }))
 
-function handleOpen() {
-  const { name, description, maxPlayers, mods, hasPassword } = props.dst
-  form.value = { name, description, maxPlayers, mods: [...mods], password: '', clusterToken: '' }
-  isPasswordEnabled.value = hasPassword
-  task.value = undefined
-}
+watch(
+  isVisible,
+  (visible) => {
+    if (!visible) return
+    const { name, description, maxPlayers, mods, hasPassword } = props.dst
+    form.value = { name, description, maxPlayers, mods: [...mods], password: '', clusterToken: '' }
+    isPasswordEnabled.value = hasPassword
+    task.value = undefined
+  },
+  { immediate: true }
+)
 
 async function handleSubmit() {
   const isValid = await formRef.value?.validate().catch(() => false)

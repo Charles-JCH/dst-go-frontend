@@ -19,8 +19,15 @@
       placeholder="选择要启用的模组"
       no-data-text="服务器还没有添加模组"
     >
-      <el-option v-for="mod in options" :key="mod.modID" :label="mod.modName || mod.modID" :value="mod.modID">
+      <el-option
+        v-for="mod in options"
+        :key="mod.modID"
+        :label="mod.modName || mod.modID"
+        :value="mod.modID"
+        :disabled="!mod.isAvailable && !info.mods.includes(mod.modID)"
+      >
         {{ mod.modName || '未知模组' }}（{{ mod.modID }}）
+        <span v-if="!mod.isAvailable">已失效</span>
       </el-option>
       <template v-if="hasMore" #footer>
         <el-button link type="primary" :loading="isLoading" @click="handleLoadMore">加载更多模组</el-button>
