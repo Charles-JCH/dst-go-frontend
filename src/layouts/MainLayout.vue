@@ -15,9 +15,11 @@
       </el-footer>
     </el-container>
   </el-container>
+  <TaskLogDialog v-model="taskStore.logTask" />
 </template>
 
 <script setup lang="ts">
+import TaskLogDialog from '@/components/TaskLogDialog.vue'
 import { useTaskStore } from '@/stores/task'
 import { onMounted, onUnmounted, ref } from 'vue'
 import AppHeader from './components/AppHeader.vue'

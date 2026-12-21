@@ -11,7 +11,7 @@
         <el-input v-model="form.name" />
       </el-form-item>
       <el-form-item label="IP" prop="ip">
-        <el-input v-model="form.ip" :disabled="isEdit" />
+        <el-input v-model="form.ip" :disabled="isEdit" placeholder="请输入公网 IPv4 或 IPv6 地址" />
       </el-form-item>
       <el-form-item label="SSH 端口" prop="port">
         <el-input-number v-model="form.port" :min="1" :max="65535" :disabled="isEdit" controls-position="right" />
@@ -31,12 +31,14 @@
         v-if="isEdit"
         type="info"
         :closable="false"
-        title="IP、端口、用户名不可修改，换机器请重新添加服务器。修改密码后，下次重新连接或更新 Agent 时使用新密码。"
+        title="IP、端口、用户名不可修改。重新填写密码时会验证 SSH 登录并重新绑定主机公钥，请先确认服务器可信。"
       />
     </el-form>
     <template #footer>
       <el-button @click="isVisible = false">取消</el-button>
-      <el-button type="primary" :loading="isLoading" @click="handleSubmit">确定</el-button>
+      <el-button type="primary" :loading="isLoading" @click="handleSubmit">
+        {{ isLoading && form.password ? '正在验证 SSH' : '确定' }}
+      </el-button>
     </template>
   </el-dialog>
 </template>
@@ -63,10 +65,10 @@ const rules = computed<FormRules>(() => ({
     { required: true, whitespace: true, message: '请输入服务器名称', trigger: 'blur' },
     { max: 64, message: '名称最长 64 位', trigger: 'blur' }
   ],
-  ip: ipRules,
-  port: [{ required: true, message: '请输入 SSH 端口', trigger: 'blur' }],
+  ip: isEdit.value ? [] : ipRules,
+  port: isEdit.value ? [] : [{ required: true, message: '请输入 SSH 端口', trigger: 'blur' }],
   // Agent 使用该账号运行，非 root 账号需要免密 sudo。
-  username: linuxUserRules,
+  username: isEdit.value ? [] : linuxUserRules,
   password: [
     ...(isEdit.value ? [] : [{ required: true, message: '请输入 SSH 密码', trigger: 'blur' }]),
     { max: 256, message: '密码最长 256 位', trigger: 'blur' }
@@ -80,7 +82,7 @@ function handleOpen() {
 
 async function handleSubmit() {
   const isValid = await formRef.value?.validate().catch(() => false)
-  if (!isValid) return
+  if (!isValid || isLoading.value) return
 
   isLoading.value = true
   try {

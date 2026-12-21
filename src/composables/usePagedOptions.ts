@@ -27,6 +27,7 @@ export function usePagedOptions<T>(fetchPage: (params: PageParams) => Promise<Pa
       options.value = options.value.concat(res.list)
       page = res.page
       hasMore.value = page * res.pageSize < res.total
+      return true
     } catch {
       // 保留页码，下次仍请求当前缺失页。
     } finally {

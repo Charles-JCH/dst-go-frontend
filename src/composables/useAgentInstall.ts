@@ -15,7 +15,7 @@ export function useAgentInstall() {
     )
   }
 
-  async function install(server: Pick<Server, 'id' | 'name' | 'isAgentOnline'>) {
+  async function install(server: Pick<Server, 'id' | 'name' | 'isAgentOnline'>, replaceID?: number) {
     if (isInstalling(server.id)) return
     await submit(server.id, 'install', async () => {
       if (server.isAgentOnline) {
@@ -25,7 +25,7 @@ export function useAgentInstall() {
           { type: 'warning' }
         )
       }
-      taskStore.upsert(await installAgent(server.id))
+      taskStore.upsert(await installAgent(server.id), replaceID)
       ElMessage.success(`已开始${server.isAgentOnline ? '更新' : '重新连接'}，可在后台任务中查看进度`)
     })
   }

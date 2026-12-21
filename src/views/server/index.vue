@@ -16,30 +16,7 @@
     <el-table-column prop="port" label="SSH 端口" width="100" />
     <el-table-column prop="osName" label="系统" min-width="120" :formatter="dash" />
     <el-table-column prop="arch" label="架构" width="90" :formatter="dash" />
-    <el-table-column label="CPU" width="120">
-      <template #default="{ row }: { row: Server }">
-        <UsageBar
-          :text="`${row.cpu || '-'} 核${row.metrics ? ` · ${row.metrics.cpuPercent.toFixed(0)}%` : ''}`"
-          :percent="row.metrics?.cpuPercent ?? null"
-        />
-      </template>
-    </el-table-column>
-    <el-table-column label="内存" width="160">
-      <template #default="{ row }: { row: Server }">
-        <UsageBar
-          :text="row.metrics ? formatUsage(row.metrics.ramUsed, row.ram) : formatBytes(row.ram)"
-          :percent="row.metrics ? toPercent(row.metrics.ramUsed, row.ram) : null"
-        />
-      </template>
-    </el-table-column>
-    <el-table-column label="磁盘" width="160">
-      <template #default="{ row }: { row: Server }">
-        <UsageBar
-          :text="row.metrics ? formatUsage(row.metrics.diskUsed, row.disk) : formatBytes(row.disk)"
-          :percent="row.metrics ? toPercent(row.metrics.diskUsed, row.disk) : null"
-        />
-      </template>
-    </el-table-column>
+    <ServerUsageColumns />
     <el-table-column prop="createdAt" label="创建时间" width="170" :formatter="dateTime" />
     <el-table-column label="Agent 状态" width="100" fixed="right">
       <template #default="{ row }">
@@ -71,12 +48,13 @@ import { useSubmitting } from '@/composables/useSubmitting'
 import { useAgentInstall } from '@/composables/useAgentInstall'
 import { usePageList } from '@/composables/usePageList'
 import { useTaskStore } from '@/stores/task'
-import { formatBytes, formatDateTime, formatUsage, toPercent } from '@/utils/format'
+import { formatDateTime } from '@/utils/format'
+import ServerUsageColumns from '@/components/ServerUsageColumns.vue'
+import { useServerEvents } from '@/composables/useServerEvents'
 import { Plus } from '@element-plus/icons-vue'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ServerFormDialog from './components/ServerFormDialog.vue'
-import UsageBar from './components/UsageBar.vue'
 
 const router = useRouter()
 const { pending, submit } = useSubmitting()
@@ -91,35 +69,7 @@ watch(
   }
 )
 
-watch(
-  () => taskStore.agentStatus,
-  (status) => {
-    const row = list.value.find((s) => s.id === status?.serverID)
-    if (!row || !status) return
-    row.isAgentOnline = status.isOnline
-    if (!status.isOnline) row.metrics = null
-  }
-)
-
-watch(
-  () => taskStore.metrics,
-  (event) => {
-    if (!event) return
-    const { serverID, ...metrics } = event
-    const row = list.value.find((s) => s.id === serverID)
-    if (row) row.metrics = metrics
-  }
-)
-
-watch(
-  () => taskStore.sysInfo,
-  (info) => {
-    if (!info) return
-    const { serverID, ...fields } = info
-    const row = list.value.find((s) => s.id === serverID)
-    if (row) Object.assign(row, fields)
-  }
-)
+useServerEvents((id) => list.value.find((s) => s.id === id))
 
 const isDialogVisible = ref(false)
 const editing = ref<Server>()

@@ -1,4 +1,4 @@
-import { FolderOpened, Monitor, Odometer } from '@element-plus/icons-vue'
+import { Box, FolderOpened, List, Monitor, Odometer } from '@element-plus/icons-vue'
 import type { RouteRecordRaw } from 'vue-router'
 
 export const routes: RouteRecordRaw[] = [
@@ -55,10 +55,8 @@ export const routes: RouteRecordRaw[] = [
             meta: { title: '服务器详情' }
           },
           {
-            path: ':id/mods/:gameCode',
-            name: 'ServerMods',
-            component: () => import('@/views/server/ServerMods.vue'),
-            meta: { title: '模组管理' }
+            path: ':id(\\d+)/mods/:gameCode([a-z0-9_]+)',
+            redirect: { name: 'ServerMods' }
           }
         ]
       },
@@ -79,6 +77,25 @@ export const routes: RouteRecordRaw[] = [
             meta: { title: '存档详情' }
           }
         ]
+      },
+      {
+        path: 'mods',
+        meta: { title: '模组管理', icon: Box },
+        children: [
+          {
+            path: ':id(\\d+)?/:gameCode([a-z0-9_]+)?',
+            name: 'ServerMods',
+            component: () => import('@/views/mod/index.vue'),
+            props: true,
+            meta: { keepAlive: true }
+          }
+        ]
+      },
+      {
+        path: 'tasks',
+        name: 'TaskCenter',
+        component: () => import('@/views/task/index.vue'),
+        meta: { title: '任务中心', icon: List, keepAlive: true }
       }
     ]
   },

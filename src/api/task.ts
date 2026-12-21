@@ -10,11 +10,28 @@ export const TASK_TYPE_GAME_DEPLOY = 'game_deploy'
 export const TASK_TYPE_GAME_UPDATE = 'game_update'
 export const TASK_TYPE_DST_INIT = 'dst_init'
 export const TASK_TYPE_DST_CREATE = 'dst_create'
+export const TASK_TYPE_DST_UPDATE = 'dst_update'
 export const TASK_TYPE_DST_START = 'dst_start'
 export const TASK_TYPE_DST_STOP = 'dst_stop'
 export const TASK_TYPE_DST_STATUS = 'dst_status'
 export const TASK_TYPE_DST_DELETE = 'dst_delete'
 export const TASK_TYPE_DST_WORLD = 'dst_world'
+
+export const TASK_TYPE_MAP: Record<string, string> = {
+  [TASK_TYPE_AGENT_INSTALL]: '安装或更新 Agent',
+  [TASK_TYPE_GAME_DEPLOY]: '部署游戏',
+  [TASK_TYPE_GAME_UPDATE]: '更新游戏',
+  [TASK_TYPE_DST_INIT]: '初始化存档',
+  [TASK_TYPE_DST_CREATE]: '创建存档',
+  [TASK_TYPE_DST_UPDATE]: '更新存档配置',
+  [TASK_TYPE_DST_START]: '启动存档',
+  [TASK_TYPE_DST_STOP]: '停止存档',
+  [TASK_TYPE_DST_STATUS]: '查询存档状态',
+  [TASK_TYPE_DST_DELETE]: '删除存档',
+  [TASK_TYPE_DST_WORLD]: '应用世界设置'
+}
+
+export type TaskResource = 'server' | 'dst'
 
 export interface Task {
   id: number
@@ -22,7 +39,7 @@ export interface Task {
   type: string
   status: TaskStatus
   stage: TaskStage
-  resourceType: string
+  resourceType: TaskResource
   resourceID: number
   errorMessage: string
   startedAt: string | null
@@ -31,11 +48,18 @@ export interface Task {
   updatedAt: string
 }
 
+export interface TaskListItem extends Task {
+  /** 资源删除后为空，历史任务和日志仍可查看。 */
+  resourceName: string
+}
+
 export type TaskListParams = PageParams & {
   type?: string
   status?: TaskStatus
-  resourceType?: string
+  resourceType?: TaskResource
   resourceID?: number
+  createdFrom?: string
+  createdBefore?: string
 }
 
 export const TASK_STATUS_MAP: Record<TaskStatus, { label: string; type: 'info' | 'primary' | 'success' | 'danger' }> = {
@@ -65,7 +89,7 @@ export const isTaskActive = (task: Task) => task.status === 'pending' || task.st
 
 export const getTask = (id: number) => http.get<Task>(`/tasks/${id}`)
 
-export const getTaskList = (params: TaskListParams) => http.get<PageResult<Task>>('/tasks', params)
+export const getTaskList = (params: TaskListParams) => http.get<PageResult<TaskListItem>>('/tasks', params)
 
 export async function getActiveTasks() {
   const tasks: Task[] = []

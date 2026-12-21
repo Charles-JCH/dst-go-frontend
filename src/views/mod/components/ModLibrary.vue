@@ -1,21 +1,14 @@
 <template>
-  <el-card>
-    <template #header>
-      <div class="card-header">
-        <span>{{ server?.name }} · 模组管理</span>
-        <el-button :icon="ArrowLeft" @click="handleBack">返回服务器</el-button>
-      </div>
-    </template>
-
+  <div>
     <el-alert
       type="info"
       show-icon
       :closable="false"
-      title="添加只是把模组放进服务器的模组库，不会下载。在存档中选择要启用的模组并保存，重启存档后游戏会自动下载。"
+      title="添加后，模组会保存在当前服务器的模组库中。在存档中启用并保存后，重启存档即可自动下载。"
       class="tip"
     />
 
-    <el-tabs v-model="activeTab" @tab-change="handleTabChange">
+    <el-tabs v-model="activeTab">
       <el-tab-pane label="已添加" name="added">
         <el-form ref="addForm" :model="manual" inline @submit.prevent="handleAddByID">
           <el-form-item prop="modID" :rules="modIDRules">
@@ -41,7 +34,9 @@
               @toggle="handleToggle(mod)"
             />
           </div>
-          <el-empty v-else-if="!isAddedLoading" description="还没有添加模组，到创意工坊挑选" />
+          <el-empty v-else-if="!isAddedLoading" description="这台服务器还没有添加模组">
+            <el-button type="primary" @click="activeTab = 'workshop'">浏览创意工坊</el-button>
+          </el-empty>
         </div>
         <el-pagination
           v-if="total > page.pageSize"
@@ -89,19 +84,17 @@
         </div>
       </el-tab-pane>
     </el-tabs>
-  </el-card>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { getServer, type Server } from '@/api/server'
 import { addMod, getServerMods, removeMod, searchMods, type Mod, type ModSort } from '@/api/servermod'
 import { usePageList } from '@/composables/usePageList'
 import { modIDRules } from '@/utils/validate'
 import type { FormInstance } from 'element-plus'
-import { ArrowLeft, Search } from '@element-plus/icons-vue'
-import { computed, onMounted, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import ModCard from './components/ModCard.vue'
+import { Search } from '@element-plus/icons-vue'
+import { computed, onUnmounted, reactive, ref, watch } from 'vue'
+import ModCard from './ModCard.vue'
 
 const SORT_OPTIONS: { value: ModSort; label: string }[] = [
   { value: 'popular', label: '订阅最多' },
@@ -112,12 +105,7 @@ const SORT_OPTIONS: { value: ModSort; label: string }[] = [
 ]
 const PAGE_SIZE = 24
 
-const route = useRoute()
-const router = useRouter()
-const serverID = Number(route.params.id)
-const gameCode = String(route.params.gameCode)
-
-const server = ref<Server>()
+const { serverID, gameCode } = defineProps<{ serverID: number; gameCode: string }>()
 const activeTab = ref('added')
 
 const {
@@ -126,7 +114,9 @@ const {
   query: page,
   isLoading: isAddedLoading,
   load: loadAdded
-} = usePageList((params) => getServerMods(serverID, gameCode, params))
+} = usePageList((params) => getServerMods(serverID, gameCode, params), false)
+defineExpose({ refresh: loadAdded })
+
 const addForm = ref<FormInstance>()
 const manual = reactive({ modID: '' })
 const isAddingByID = computed(() => busyIDs.value.includes(manual.modID))
@@ -141,13 +131,9 @@ let seq = 0
 let lastSearch = { ...query }
 
 const busyIDs = ref<string[]>([])
-
-onMounted(async () => {
-  try {
-    server.value = await getServer(serverID)
-  } catch {
-    // 名称仅用于标题，不阻塞模组列表。
-  }
+let isUnmounted = false
+onUnmounted(() => {
+  isUnmounted = true
 })
 
 async function handleAddByID() {
@@ -186,9 +172,9 @@ function handleLoadMore() {
 }
 
 // 首次切换时加载，后续保留搜索结果。
-function handleTabChange(name: string | number) {
+watch(activeTab, (name) => {
   if (name === 'workshop' && !isSearched) handleSearch()
-}
+})
 
 function handleToggle(mod: Mod) {
   changeMod(mod.modID, !mod.isAdded)
@@ -204,6 +190,7 @@ async function changeMod(modID: string, isAdding: boolean) {
     } else {
       await removeMod(serverID, gameCode, modID)
     }
+    if (isUnmounted) return
     ElMessage.success(isAdding ? '已添加' : '已移除')
     for (const item of results.value) {
       if (item.modID === modID) item.isAdded = isAdding
@@ -215,19 +202,9 @@ async function changeMod(modID: string, isAdding: boolean) {
     busyIDs.value = busyIDs.value.filter((id) => id !== modID)
   }
 }
-
-function handleBack() {
-  router.push({ name: 'ServerDetail', params: { id: serverID } })
-}
 </script>
 
 <style scoped>
-.card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
 .tip {
   margin-bottom: 16px;
 }

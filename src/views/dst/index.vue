@@ -39,7 +39,7 @@
     </el-table-column>
     <el-table-column label="操作" width="300" fixed="right">
       <template #default="{ row }: { row: DstListItem }">
-        <el-button v-if="activeTask(row.id)" link type="primary" @click="handleShowLog(activeTask(row.id))">
+        <el-button v-if="activeTask(row.id)" link type="primary" @click="taskStore.logTask = activeTask(row.id)">
           查看日志
         </el-button>
         <el-button
@@ -89,7 +89,6 @@
 
   <DstCreateDialog v-model="isCreateVisible" @success="load" />
   <DstFormDialog v-if="editing" v-model="isEditVisible" :dst="editing" @success="load" />
-  <TaskLogDialog v-model="isLogVisible" :task="logTask" />
 </template>
 
 <script setup lang="ts">
@@ -112,14 +111,13 @@ import {
 } from '@/api/task'
 import PageTable from '@/components/PageTable.vue'
 import { useSubmitting } from '@/composables/useSubmitting'
-import TaskLogDialog from '@/components/TaskLogDialog.vue'
 import { usePageList } from '@/composables/usePageList'
 import { formatDateTime } from '@/utils/format'
 import { Plus } from '@element-plus/icons-vue'
 import { useTaskStore } from '@/stores/task'
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import ServerSelect from './components/ServerSelect.vue'
+import ServerSelect from '@/components/ServerSelect.vue'
 import DstCreateDialog from './components/DstCreateDialog.vue'
 import DstFormDialog from './components/DstFormDialog.vue'
 
@@ -141,20 +139,13 @@ function handleEdit(dst: DstListItem) {
 }
 
 const taskStore = useTaskStore()
-const isLogVisible = ref(false)
-const logTask = ref<Task>()
 
 const activeTask = (dstID: number) =>
   taskStore.tasks.find((t) => t.resourceType === 'dst' && t.resourceID === dstID && isTaskActive(t))
 
-function handleShowLog(task?: Task) {
-  logTask.value = task
-  isLogVisible.value = true
-}
-
 function handleControl(row: DstListItem, action: (id: number) => Promise<Task>) {
   submit(row.id, 'control', async () => {
-    handleShowLog(taskStore.upsert(await action(row.id)))
+    taskStore.logTask = taskStore.upsert(await action(row.id))
   })
 }
 
@@ -174,7 +165,7 @@ function handleDelete(row: DstListItem) {
     await ElMessageBox.confirm(`确定删除存档「${row.name}」吗？${tip}`, '删除确认', { type: 'warning' })
     const task = await deleteDst(row.id, !isOnline)
     if (task) {
-      handleShowLog(taskStore.upsert(task))
+      taskStore.logTask = taskStore.upsert(task)
       return
     }
     ElMessage.success('删除成功')

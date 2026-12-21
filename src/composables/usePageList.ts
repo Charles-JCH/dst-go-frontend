@@ -2,7 +2,7 @@ import { useReactivated } from '@/composables/useReactivated'
 import type { PageParams, PageResult } from '@/types/api'
 import { onMounted, reactive, ref, type Ref } from 'vue'
 
-export function usePageList<T>(fetchList: (params: PageParams) => Promise<PageResult<T>>) {
+export function usePageList<T>(fetchList: (params: PageParams) => Promise<PageResult<T>>, canRefreshOnActivate = true) {
   const list = ref([]) as Ref<T[]>
   const total = ref(0)
   const isLoading = ref(false)
@@ -32,7 +32,7 @@ export function usePageList<T>(fetchList: (params: PageParams) => Promise<PageRe
   }
 
   onMounted(load)
-  useReactivated(load)
+  if (canRefreshOnActivate) useReactivated(load)
 
   return { list, total, isLoading, query, load }
 }

@@ -33,6 +33,7 @@ function wsURL() {
 
 export const useTaskStore = defineStore('task', () => {
   const tasks = ref<Task[]>([])
+  const logTask = shallowRef<Task>()
   /** 每次订阅成功后通知日志窗口补查。 */
   const connectionVersion = ref(0)
   const latest = shallowRef<Task>()
@@ -134,6 +135,7 @@ export const useTaskStore = defineStore('task', () => {
     socket?.close()
     socket = undefined
     tasks.value = []
+    logTask.value = undefined
     latest.value = undefined
     latestLog.value = undefined
     agentStatus.value = undefined
@@ -143,6 +145,7 @@ export const useTaskStore = defineStore('task', () => {
 
   return {
     tasks,
+    logTask,
     connectionVersion,
     latest,
     latestLog,

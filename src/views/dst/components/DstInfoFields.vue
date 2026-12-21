@@ -26,7 +26,17 @@
         <el-button link type="primary" :loading="isLoading" @click="handleLoadMore">加载更多模组</el-button>
       </template>
     </el-select>
-    <div class="hint">只能选择服务器已添加的模组，请先到服务器详情的“模组管理”中添加</div>
+    <div class="hint">
+      只能启用本服务器已添加的模组。
+      <router-link
+        :to="{ name: 'ServerMods', params: { id: serverID, gameCode: 'dst' } }"
+        target="_blank"
+        rel="noopener"
+        @click="shouldRefresh = true"
+      >
+        打开模组管理
+      </router-link>
+    </div>
   </el-form-item>
 </template>
 
@@ -34,7 +44,8 @@
 import type { DstInfo } from '@/api/dst'
 import { getServerMods } from '@/api/servermod'
 import { usePagedOptions } from '@/composables/usePagedOptions'
-import { watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { ref, watch } from 'vue'
 
 const props = defineProps<{
   serverID: number
@@ -45,6 +56,14 @@ const { options, isLoading, hasMore, handleLoadMore, reset } = usePagedOptions((
   getServerMods(props.serverID, 'dst', params)
 )
 watch(() => props.serverID, reset, { immediate: true })
+
+const shouldRefresh = ref(false)
+useEventListener(window, 'focus', () => {
+  if (shouldRefresh.value) {
+    shouldRefresh.value = false
+    reset()
+  }
+})
 </script>
 
 <style scoped>
@@ -52,5 +71,9 @@ watch(() => props.serverID, reset, { immediate: true })
   font-size: 12px;
   line-height: 1.5;
   color: var(--el-text-color-secondary);
+}
+
+.hint a {
+  color: var(--el-color-primary);
 }
 </style>

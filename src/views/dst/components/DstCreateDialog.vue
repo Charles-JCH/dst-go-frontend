@@ -95,7 +95,7 @@
 
 <script setup lang="ts">
 import { createDst, getDstList, initDst } from '@/api/dst'
-import ServerSelect from './ServerSelect.vue'
+import ServerSelect from '@/components/ServerSelect.vue'
 import { isTaskActive } from '@/api/task'
 import TaskTerminal from '@/components/TaskTerminal.vue'
 import { useTrackedTask } from '@/composables/useTrackedTask'

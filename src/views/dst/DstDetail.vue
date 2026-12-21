@@ -2,7 +2,17 @@
   <div v-loading="isLoading" class="detail">
     <template v-if="dst && worldOptions">
       <el-card>
-        <template #header>存档信息</template>
+        <template #header>
+          <div class="card-header">
+            <span>存档信息</span>
+            <el-button
+              link
+              type="primary"
+              @click="router.push({ name: 'TaskCenter', query: { resourceType: 'dst', resourceID: dstID } })"
+              >任务记录</el-button
+            >
+          </div>
+        </template>
         <el-descriptions :column="3" border>
           <el-descriptions-item label="名称">{{ dst.name }}</el-descriptions-item>
           <el-descriptions-item label="所属服务器">{{ serverName }}</el-descriptions-item>
@@ -31,7 +41,7 @@
               <el-tag v-else type="success">已应用</el-tag>
             </div>
             <div class="actions">
-              <el-button v-if="task" @click="isLogVisible = true">查看日志</el-button>
+              <el-button v-if="task" @click="taskStore.logTask = task">查看日志</el-button>
               <el-tooltip
                 :disabled="!blockingTask || isApplying"
                 :content="`存档正在执行「${blockingTask?.name}」，请稍后再应用`"
@@ -82,8 +92,6 @@
     </template>
     <el-empty v-else-if="!isLoading" description="存档不存在" />
   </div>
-
-  <TaskLogDialog v-model="isLogVisible" :task="task" />
 </template>
 
 <script setup lang="ts">
@@ -99,12 +107,11 @@ import {
 } from '@/api/dst'
 import { getServer } from '@/api/server'
 import { isTaskActive } from '@/api/task'
-import TaskLogDialog from '@/components/TaskLogDialog.vue'
 import { useTrackedTask } from '@/composables/useTrackedTask'
 import { useTaskStore } from '@/stores/task'
 import { formatDateTime } from '@/utils/format'
 import { computed, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import WorldSettingsForm from './components/WorldSettingsForm.vue'
 
 const SHARDS: { name: WorldShard; label: string }[] = [
@@ -113,6 +120,7 @@ const SHARDS: { name: WorldShard; label: string }[] = [
 ]
 
 const route = useRoute()
+const router = useRouter()
 const dstID = Number(route.params.id)
 const taskStore = useTaskStore()
 
@@ -127,7 +135,6 @@ const savingShard = ref<WorldShard>()
 
 const { task, track } = useTrackedTask()
 const isSubmitting = ref(false)
-const isLogVisible = ref(false)
 const isApplying = computed(() => !!task.value && isTaskActive(task.value))
 const blockingTask = computed(() =>
   taskStore.tasks.find((t) => t.resourceType === 'dst' && t.resourceID === dstID && isTaskActive(t))
