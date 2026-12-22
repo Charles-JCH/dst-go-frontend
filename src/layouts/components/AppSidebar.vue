@@ -12,9 +12,7 @@
       class="menu"
     >
       <el-menu-item v-for="item in menus" :key="item.path" :index="`/${item.path}`">
-        <el-icon v-if="item.meta?.icon">
-          <component :is="item.meta.icon" />
-        </el-icon>
+        <img v-if="item.meta?.icon" :src="item.meta.icon" :alt="isCollapsed ? item.meta.title : ''" class="menu-icon" />
         <template #title>{{ item.meta?.title }}</template>
       </el-menu-item>
     </el-menu>
@@ -23,9 +21,9 @@
 </template>
 
 <script setup lang="ts">
-import logoExpand from '@/assets/images/logo_expand.webp'
-import logoFold from '@/assets/images/logo_fold.webp'
-import sideImage from '@/assets/images/side.webp'
+import logoExpand from '@/assets/images/logos/logo_expand.webp'
+import logoFold from '@/assets/images/logos/logo_fold.webp'
+import sideImage from '@/assets/images/decorations/side.webp'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -63,11 +61,27 @@ const menus = computed(
 
 /* 折叠过渡时避免文字换行和横向滚动。 */
 .menu {
+  --el-menu-icon-width: 36px;
+  --el-menu-base-level-padding: 14px;
   flex: 1;
   overflow-x: hidden;
   overflow-y: auto;
   white-space: nowrap;
   border-right: none;
+}
+
+.el-menu-item {
+  gap: 12px;
+}
+
+.el-menu-item.is-active {
+  background-color: var(--el-menu-hover-bg-color);
+  box-shadow: inset 3px 0 var(--el-menu-active-color);
+}
+
+.menu-icon {
+  width: var(--el-menu-icon-width);
+  height: var(--el-menu-icon-width);
 }
 
 .side-image {

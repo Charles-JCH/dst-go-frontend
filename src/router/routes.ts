@@ -1,4 +1,8 @@
-import { Box, FolderOpened, List, Monitor, Odometer } from '@element-plus/icons-vue'
+import archiveIcon from '@/assets/images/menu/archive.webp'
+import modIcon from '@/assets/images/menu/mod.webp'
+import monitorIcon from '@/assets/images/menu/monitor.webp'
+import serverIcon from '@/assets/images/menu/server.webp'
+import taskIcon from '@/assets/images/menu/task.webp'
 import type { RouteRecordRaw } from 'vue-router'
 
 export const routes: RouteRecordRaw[] = [
@@ -36,11 +40,11 @@ export const routes: RouteRecordRaw[] = [
         path: 'dashboard',
         name: 'Dashboard',
         component: () => import('@/views/dashboard/index.vue'),
-        meta: { title: '控制台', icon: Odometer }
+        meta: { title: '控制台', icon: monitorIcon }
       },
       {
         path: 'server',
-        meta: { title: '云服务器', icon: Monitor },
+        meta: { title: '云服务器', icon: serverIcon },
         children: [
           {
             path: '',
@@ -62,7 +66,7 @@ export const routes: RouteRecordRaw[] = [
       },
       {
         path: 'dst',
-        meta: { title: '存档管理', icon: FolderOpened },
+        meta: { title: '存档管理', icon: archiveIcon },
         children: [
           {
             path: '',
@@ -80,7 +84,7 @@ export const routes: RouteRecordRaw[] = [
       },
       {
         path: 'mods',
-        meta: { title: '模组管理', icon: Box },
+        meta: { title: '模组管理', icon: modIcon },
         children: [
           {
             path: ':id(\\d+)?/:gameCode([a-z0-9_]+)?',
@@ -95,7 +99,7 @@ export const routes: RouteRecordRaw[] = [
         path: 'tasks',
         name: 'TaskCenter',
         component: () => import('@/views/task/index.vue'),
-        meta: { title: '任务中心', icon: List, keepAlive: true }
+        meta: { title: '任务中心', icon: taskIcon, keepAlive: true }
       }
     ]
   },

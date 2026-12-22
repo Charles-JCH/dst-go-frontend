@@ -22,11 +22,11 @@ const route = useRoute()
   align-items: center;
   justify-content: center;
   height: 100%;
-  background: url('@/assets/images/background_light.webp') center / cover no-repeat;
+  background: url('@/assets/images/backgrounds/background_light.webp') center / cover no-repeat;
 }
 
 html.dark .auth {
-  background-image: url('@/assets/images/background_dark.webp');
+  background-image: url('@/assets/images/backgrounds/background_dark.webp');
 }
 
 .theme {
@@ -53,7 +53,7 @@ html.dark .auth {
   border-color: transparent;
   border-style: solid;
   border-width: 65px 52px 56px;
-  border-image: url('@/assets/images/form.webp') 80 64 70 fill / 65px 52px 56px stretch;
+  border-image: url('@/assets/images/decorations/form.webp') 80 64 70 fill / 65px 52px 56px stretch;
   border-radius: 0;
   box-shadow: none;
 }
@@ -88,7 +88,7 @@ html.dark .auth {
   text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
   border-style: solid;
   border-width: 0 19px;
-  border-image: url('@/assets/images/button.webp') 0 28 fill / 0 19px stretch;
+  border-image: url('@/assets/images/decorations/button.webp') 0 28 fill / 0 19px stretch;
   border-radius: 0;
   transition: filter 0.2s;
 }
